@@ -1,0 +1,15 @@
+{
+  "name": "projects-api",
+  "version": "1.0.0",
+  "description": "Projects API with soft delete and admin dashboard",
+  "main": "src/handlers/projects.js",
+  "scripts": {
+    "deploy": "sam deploy --guided",
+    "build": "sam build",
+    "local": "sam local start-api"
+  },
+  "dependencies": {
+    "aws-sdk": "^2.1472.0",
+    "uuid": "^9.0.0"
+  }
+}
