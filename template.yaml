@@ -1,3 +1,128 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: 'AWS::Serverless-2016-10-31'
-Resources: {}
+Description: Projects API with soft delete, restore, and admin dashboard
+
+Globals:
+  Function:
+    Runtime: nodejs18.x
+    Timeout: 30
+    MemorySize: 128
+    Environment:
+      Variables:
+        PROJECTS_TABLE: !Ref ProjectsTable
+
+Resources:
+  # DynamoDB Table with soft delete fields
+  ProjectsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub '${AWS::StackName}-projects'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+      Tags:
+        - Key: Application
+          Value: !Ref AWS::StackName
+
+  # Projects CRUD + Soft Delete Function
+  ProjectsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src/handlers/projects.handler
+      CodeUri: .
+      Description: Handles CRUD operations and soft delete for projects
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ProjectsTable
+      Events:
+        ListProjects:
+          Type: Api
+          Properties:
+            Path: /api/projects
+            Method: GET
+            RestApiId: !Ref ProjectsApi
+        CreateProject:
+          Type: Api
+          Properties:
+            Path: /api/projects
+            Method: POST
+            RestApiId: !Ref ProjectsApi
+        GetProject:
+          Type: Api
+          Properties:
+            Path: /api/projects/{id}
+            Method: GET
+            RestApiId: !Ref ProjectsApi
+        UpdateProject:
+          Type: Api
+          Properties:
+            Path: /api/projects/{id}
+            Method: PUT
+            RestApiId: !Ref ProjectsApi
+        DeleteProject:
+          Type: Api
+          Properties:
+            Path: /api/projects/{id}
+            Method: DELETE
+            RestApiId: !Ref ProjectsApi
+        ProjectsOptions:
+          Type: Api
+          Properties:
+            Path: /api/projects
+            Method: OPTIONS
+            RestApiId: !Ref ProjectsApi
+        ProjectIdOptions:
+          Type: Api
+          Properties:
+            Path: /api/projects/{id}
+            Method: OPTIONS
+            RestApiId: !Ref ProjectsApi
+
+  # Restore Function
+  RestoreFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src/handlers/restore.handler
+      CodeUri: .
+      Description: Handles restoring soft-deleted (archived) projects
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ProjectsTable
+      Events:
+        RestoreProject:
+          Type: Api
+          Properties:
+            Path: /api/projects/{id}/restore
+            Method: POST
+            RestApiId: !Ref ProjectsApi
+        RestoreOptions:
+          Type: Api
+          Properties:
+            Path: /api/projects/{id}/restore
+            Method: OPTIONS
+            RestApiId: !Ref ProjectsApi
+
+  # API Gateway
+  ProjectsApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: prod
+      Cors:
+        AllowMethods: "'GET,POST,PUT,DELETE,OPTIONS'"
+        AllowHeaders: "'Content-Type'"
+        AllowOrigin: "'*'"
+
+Outputs:
+  ApiUrl:
+    Description: API Gateway endpoint URL
+    Value: !Sub 'https://${ProjectsApi}.execute-api.${AWS::Region}.amazonaws.com/prod'
+  ProjectsTableName:
+    Description: DynamoDB Projects table name
+    Value: !Ref ProjectsTable
+  ProjectsTableArn:
+    Description: DynamoDB Projects table ARN
+    Value: !GetAtt ProjectsTable.Arn
