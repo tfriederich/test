@@ -1,3 +1,17 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: 'AWS::Serverless-2016-10-31'
-Resources: {}
+Resources:
+  RestoreArchivedProjectFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: src/handlers/restoreArchivedProject.handler
+      Runtime: nodejs18.x
+      Description: Restores an archived project by its ID
+      MemorySize: 128
+      Timeout: 10
+      Events:
+        RestoreArchivedProject:
+          Type: Api
+          Properties:
+            Path: /projects/{projectId}/restore
+            Method: POST
